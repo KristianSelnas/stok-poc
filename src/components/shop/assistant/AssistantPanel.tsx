@@ -101,6 +101,35 @@ function Paragraphs({ text }: { text: string }) {
   );
 }
 
+const STATUS_INTERVAL_MS = 2500;
+
+/**
+ * Viser at assistenten jobber så lenge turen varer. Har den flere tekster, veksler den mellom dem.
+ * Skjermlesere får bare den første, så de ikke leser opp hver veksling.
+ */
+function WorkingStatus({ texts }: { texts: string[] }) {
+  const [index, setIndex] = useState(0);
+  const [shown, setShown] = useState(texts);
+  if (shown !== texts) {
+    setShown(texts);
+    setIndex(0);
+  }
+
+  useEffect(() => {
+    if (texts.length < 2) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % texts.length), STATUS_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [texts]);
+
+  return (
+    <p className="flex items-center gap-2 text-sm text-stok-blue">
+      <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-stok-green" />
+      <span className="sr-only">{texts[0]}</span>
+      <span aria-hidden="true">{texts[index % texts.length]}</span>
+    </p>
+  );
+}
+
 function ChatIcon({ className = "h-6 w-6" }: { className?: string }) {
   return (
     <svg
@@ -139,7 +168,8 @@ export function AssistantPanel({
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<string | null>(null);
+  /** Det panelet viser mens assistenten jobber. Flere tekster veksler. */
+  const [status, setStatus] = useState<string[] | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -206,7 +236,7 @@ export function AssistantPanel({
     setConversation(next);
     setInput("");
     setBusy(true);
-    setStatus(t.assistantThinking);
+    setStatus(t.assistantThinkingFirst);
 
     const updateReply = (change: (turn: Turn) => Turn) => {
       next = { ...next, turns: next.turns.map((turn) => (turn.id === reply.id ? change(turn) : turn)) };
@@ -217,15 +247,17 @@ export function AssistantPanel({
 
     const onEvent = (event: AssistantEvent) => {
       switch (event.type) {
+        case "thinking":
+          setStatus(event.step === 0 ? t.assistantThinkingFirst : t.assistantThinkingNext);
+          break;
         case "text":
-          setStatus(null);
+          setStatus((current) => (current?.[0] === t.assistantWriting ? current : [t.assistantWriting]));
           updateReply((turn) => ({ ...turn, text: turn.text + event.text }));
           break;
         case "tool":
-          setStatus(`${event.label} …`);
+          setStatus([`${event.label} …`]);
           break;
         case "proposal":
-          setStatus(null);
           updateReply((turn) => ({ ...turn, proposals: [...turn.proposals, event.proposal] }));
           break;
         case "messages":
@@ -375,12 +407,7 @@ export function AssistantPanel({
           ),
         )}
 
-        {status && (
-          <p className="flex items-center gap-2 text-sm text-stok-blue">
-            <span aria-hidden="true" className="h-2 w-2 animate-pulse rounded-full bg-stok-green" />
-            {status}
-          </p>
-        )}
+        {busy && status && <WorkingStatus texts={status} />}
       </div>
 
       <form

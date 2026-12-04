@@ -353,7 +353,11 @@ export const t = {
   assistantPlaceholder: "F.eks. «Vi skal sende 20 kg laks med fly»",
   assistantSend: "Send",
   assistantStop: "Stopp",
-  assistantThinking: "Tenker …",
+  /** Veksler mens modellen jobber før den har svart noe. */
+  assistantThinkingFirst: ["Tenker …", "Leser spørsmålet …", "Finner ut hva som passer …"],
+  /** Veksler mens modellen jobber videre etter et verktøy. */
+  assistantThinkingNext: ["Ser på det jeg fant …", "Tenker …", "Setter sammen svaret …"],
+  assistantWriting: "Skriver …",
   assistantYou: "Du",
   assistantScripted: "Demo uten AI-tilkobling. Assistenten forstår setningene i forslagene.",
   assistantDisclaimer: "Assistenten kan ta feil. Du ser over og bekrefter alt før noe sendes.",

@@ -68,6 +68,8 @@ export type Proposal = SpecProposal | CartProposal | VariantProposal;
 
 /** Hendelsene i svaret fra `/api/butikk/assistent`, én JSON-linje per hendelse. */
 export type AssistantEvent =
+  /** Et nytt modellkall starter. `step` er 0 for det første kallet i turen. */
+  | { type: "thinking"; step: number }
   | { type: "text"; text: string }
   /** Assistenten kjører et verktøy, f.eks. «Søker i katalogen». */
   | { type: "tool"; name: string; label: string }

@@ -33,14 +33,26 @@ export function createLlmAssistant(config: LlmConfig): AssistantService {
       };
 
       for (let step = 0; step < MAX_STEPS; step++) {
-        if (step > 0) input.emit({ type: "text", text: "\n\n" });
+        input.emit({ type: "thinking", step });
+        // Avsnittsskillet sendes først sammen med teksten, så panelet ikke tror svaret har startet.
+        let separator = step > 0 ? "\n\n" : "";
         let message;
         try {
           const stream = anthropic.messages.stream(
             { model: config.model, max_tokens: MAX_TOKENS, system, tools: TOOLS as Tool[], messages },
             { signal: input.signal },
           );
-          stream.on("text", (text) => input.emit({ type: "text", text }));
+          stream.on("text", (text) => {
+            input.emit({ type: "text", text: separator + text });
+            separator = "";
+          });
+          // Modellen kan bruke lang tid på å skrive input til et verktøy. Vis hva den holder på med med én gang.
+          stream.on("streamEvent", (event) => {
+            if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
+              const name = event.content_block.name;
+              input.emit({ type: "tool", name, label: TOOL_LABELS[name] ?? name });
+            }
+          });
           message = await stream.finalMessage();
         } catch (error) {
           throw new TurnError(
